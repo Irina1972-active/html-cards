@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>День 2 — Карточная игра</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  
+  body {
+    background: #0a0a1a;
+    min-height: 100vh;
+    font-family: 'Arial', sans-serif;
+    overflow-x: hidden;
+  }
+
+  /* ИНТРО ЭКРАН */
+  #intro {
+    position: fixed;
+    inset: 0;
+    background: #0a0a1a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    animation: fadeOut 1s ease 3s forwards;
+  }
+
+  #intro h1 {
+    color: #fff;
+    font-size: 2.5rem;
+    text-align: center;
+    opacity: 0;
+    animation: popIn 0.8s ease 0.5s forwards;
+  }
+
+  #intro .unlock {
+    color: #ffd700;
+    font-size: 1.2rem;
+    margin-top: 15px;
+    opacity: 0;
+    animation: popIn 0.8s ease 1.2s forwards;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+
+  #intro .stars {
+    font-size: 3rem;
+    opacity: 0;
+    animation: popIn 0.8s ease 1.8s forwards;
+  }
+
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.5); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  @keyframes fadeOut {
+    to { opacity: 0; pointer-events: none; }
+  }
+
+  /* ОСНОВНОЙ КОНТЕЙНЕР */
+  #game {
+    min-height: 100vh;
+    padding: 40px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    opacity: 0;
+    animation: fadeIn 1s ease 3.5s forwards;
+  }
+
+  @keyframes fadeIn {
+    to { opacity: 1; }
+  }
+
+  .day-title {
+    color: #ffd700;
+    font-size: 1rem;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .game-title {
+    color: #fff;
+    font-size: 2rem;
+    font-weight: bold;
+    margin-bottom: 50px;
+    text-align: center;
+  }
+
+  /* СТОЛ С КАРТАМИ */
+  .table {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: 60px;
+    perspective: 1000px;
+  }
+
+  /* КАРТА */
+  .card-wrapper {
+    width: 180px;
+    height: 260px;
+    perspective: 1000px;
+    cursor: pointer;
+  }
+
+  .card {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+
+  .card.flipped {
+    transform: rotateY(180deg);
+  }
+
+  .card.locked {
+    cursor: not-allowed;
+  }
+
+  /* РУБАШКА КАРТЫ */
+  .card-back {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #1a1a3e, #2d2d6b);
+    border: 2px solid #4a4aff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 20px rgba(74, 74, 255, 0.3);
+    transition: box-shadow 0.3s, transform 0.2s;
+  }
+
+  .card-wrapper:not(.locked-wrapper):hover .card-back {
+    box-shadow: 0 0 40px rgba(74, 74, 255, 0.8);
+    transform: translateY(-8px) rotateY(0deg);
+  }
+
+  .card-back .card-number {
+    font-size: 3rem;
+    color: #4a4aff;
+    font-weight: bold;
+  }
+
+  .card-back .card-label {
+    color: #8888ff;
+    font-size: 0.75rem;
+    margin-top: 8px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .card-back .lock-icon {
+    font-size: 2rem;
+    color: #444;
+  }
+
+  /* ЛИЦО КАРТЫ */
+  .card-front {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    transform: rotateY(180deg);
+    border-radius: 16px;
+    border: 2px solid #ffd700;
+    background: linear-gradient(135deg, #1a1200, #2d2000);
+    padding: 20px 15px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 0 30px rgba(255, 215, 0, 0.4);
+    overflow: hidden;
+  }
+
+  .card-front .card-tag {
+    font-size: 0.65rem;
+    color: #ffd700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    opacity: 0.8;
+  }
+
+  .card-front .card-title {
+    font-size: 1rem;
+    color: #fff;
+    font-weight: bold;
+    margin-bottom: 12px;
+    line-height: 1.3;
+  }
+
+  .card-front .card-content {
+    font-size: 0.78rem;
+    color: #ccc;
+    line-height: 1.6;
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  .card-front .card-emoji {
+    font-size: 2rem;
+    text-align: center;
+    margin-top: 10px;
+  }
+
+  /* LOCKED WRAPPER */
+  .locked-wrapper .card-back {
+    opacity: 0.4;
+    box-shadow: none;
+  }
+
+  /* ПРОГРЕСС */
+  .progress-bar {
+    width: 300px;
+    height: 8px;
+    background: #1a1a3e;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 15px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #4a4aff, #ffd700);
+    border-radius: 4px;
+    transition: width 0.5s ease;
+    width: 0%;
+  }
+
+  .progress-text {
+    color: #8888ff;
+    font-size: 0.85rem;
+    margin-bottom: 40px;
+    letter-spacing: 1px;
+  }
+
+  /* КОНФЕТТИ */
+  .confetti-piece {
+    position: fixed;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    animation: confettiFall linear forwards;
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  @keyframes confettiFall {
+    0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+  }
+
+  /* ФИНАЛЬНОЕ СООБЩЕНИЕ */
+  #final-message {
+    display: none;
+    text-align: center;
+    padding: 40px;
+    background: linear-gradient(135deg, #1a1200, #2d2000);
+    border: 2px solid #ffd700;
+    border-radius: 24px;
+    max-width: 500px;
+    box-shadow: 0 0 50px rgba(255, 215, 0, 0.3);
+    animation: popIn 0.8s ease forwards;
+  }
+
+  #final-message h2 {
+    color: #ffd700;
+    font-size: 1.8rem;
+    margin-bottom: 15px;
+  }
+
+  #final-message p {
+    color: #ccc;
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+
+  #final-message .big-emoji {
+    font-size: 4rem;
+    margin: 20px 0;
+    display: block;
+  }
+
+  /* ПОДСКАЗКА */
+  .hint {
+    color: #4a4aff;
+    font-size: 0.8rem;
+    text-align: center;
+    margin-bottom: 30px;
+    opacity: 0.8;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 0.5; }
+    50% { opacity: 1; }
+  }
+
+  /* МОБИЛЬНАЯ ВЕРСИЯ */
+  @media (max-width: 600px) {
+    .card-wrapper { width: 140px; height: 210px; }
+    .game-title { font-size: 1.5rem; }
+    #intro h1 { font-size: 1.8rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ИНТРО -->
+<div id="intro">
+  <div class="stars">⭐⭐⭐</div>
+  <h1>УРОВЕНЬ 2<br>РАЗБЛОКИРОВАН!</h1>
+  <div class="unlock">🃏 Карточная игра 🃏</div>
+</div>
+
+<!-- ИГРА -->
+<div id="game">
+  <div class="day-title">📅 День 2</div>
+  <div class="game-title">🃏 Карточная игра с QWEN</div>
+
+  <div class="progress-bar">
+    <div class="progress-fill" id="progress"></div>
+  </div>
+  <div class="progress-text" id="progress-text">Открыто: 0 из 5 карт</div>
+
+  <div class="hint" id="hint">👆 Нажми на первую карту!</div>
+
+  <!-- КАРТЫ НА СТОЛЕ -->
+  <div class="table" id="cards-table">
+
+    <!-- КАРТА 1 -->
+    <div class="card-wrapper" id="wrapper-0" onclick="flipCard(0)">
+      <div class="card" id="card-0">
+        <div class="card-back">
+          <div class="card-number">1</div>
+          <div class="card-label">Теория</div>
+        </div>
+        <div class="card-front">
+          <div class="card-tag">🧠 Мини-теория</div>
+          <div class="card-title">Что такое QWEN?</div>
+          <div class="card-content">
+            🤖 Qwen — мощный ИИ от Alibaba!<br><br>
+            ✨ Умеет:<br>
+            • Понимать текст и картинки<br>
+            • Создавать игры и тесты<br>
+            • Работает БЕСПЛАТНО<br><br>
+            🌍 chat.qwen.ai
+          </div>
+          <div class="card-emoji">🤖</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- КАРТА 2 -->
+    <div class="card-wrapper locked-wrapper" id="wrapper-1" onclick="flipCard(1)">
+      <div class="card locked" id="card-1">
+        <div class="card-back">
+          <div class="lock-icon">🔒</div>
+          <div class="card-label">Заблокировано</div>
+        </div>
+        <div class="card-front">
+          <div class="card-tag">📱 Инструкция</div>
+          <div class="card-title">Как начать?</div>
+          <div class="card-content">
+            1️⃣ Зайди на chat.qwen.ai<br><br>
+            2️⃣ Нажми Sign Up<br><br>
+            3️⃣ Войди через Google<br><br>
+            4️⃣ Выбери Qwen-Max<br><br>
+            ✅ Готово к работе!
+          </div>
+          <div class="card-emoji">📱</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- КАРТА 3 -->
+    <div class="card-wrapper locked-wrapper" id="wrapper-2" onclick="flipCard(2)">
+      <div class="card locked" id="card-2">
+        <div class="card-back">
+          <div class="lock-icon">🔒</div>
+          <div class="card-label">Заблокировано</div>
+        </div>
+        <div class="card-front">
+          <div class="card-tag">📋 Промпт</div>
+          <div class="card-title">Шаблон для Qwen</div>
+          <div class="card-content">
+            "Создай карточную игру на тему [ТЕМА] для [ВОЗРАСТ] лет.<br><br>
+            Нужно:<br>
+            • 10 карточек<br>
+            • 3 уровня сложности<br>
+            • Правила игры<br>
+            • Система оценок"
+          </div>
+          <div class="card-emoji">📋</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- КАРТА 4 -->
+    <div class="card-wrapper locked-wrapper" id="wrapper-3" onclick="flipCard(3)">
+      <div class="card locked" id="card-3">
+        <div class="card-back">
+          <div class="lock-icon">🔒</div>
+          <div class="card-label">Заблокировано</div>
+        </div>
+        <div class="card-front">
+          <div class="card-tag">🎯 Задание</div>
+          <div class="card-title">Твоя миссия!</div>
+          <div class="card-content">
+            1️⃣ Открой Qwen<br><br>
+            2️⃣ Используй промпт из карты 3<br><br>
+            3️⃣ Замени [ТЕМА] на свою<br><br>
+            4️⃣ Получи готовую игру!<br><br>
+            ⏱️ Время: 15 минут
+          </div>
+          <div class="card-emoji">🎯</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- КАРТА 5 -->
+    <div class="card-wrapper locked-wrapper" id="wrapper-4" onclick="flipCard(4)">
+      <div class="card locked" id="card-4">
+        <div class="card-back">
+          <div class="lock-icon">🔒</div>
+          <div class="card-label">Заблокировано</div>
+        </div>
+        <div class="card-front">
+          <div class="card-tag">✅ Пример</div>
+          <div class="card-title">Вот что получится!</div>
+          <div class="card-content">
+            Тема: Фотосинтез, 12 лет<br><br>
+            🟢 Лёгкий:<br>
+            "Что нужно растению?"<br>
+            → Солнце, вода, CO₂<br><br>
+            🟡 Средний:<br>
+            "Где идёт фотосинтез?"<br>
+            → В хлоропластах<br><br>
+            🔴 Сложный:<br>
+            "Что выделяет растение?"<br>
+            → Кислород O₂
+          </div>
+          <div class="card-emoji">🏆</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ФИНАЛ -->
+  <div id="final-message">
+    <span class="big-emoji">🎊</span>
+    <h2>Ты прошёл День 2!</h2>
+    <p>Теперь ты умеешь создавать<br>карточные игры с помощью QWEN!<br><br>
+    <strong style="color:#ffd700">День 3 уже ждёт тебя! 🚀</strong></p>
+  </div>
+
+</div>
+
+<script>
+  let openedCount = 0;
+  const totalCards = 5;
+
+  function flipCard(index) {
+    const wrapper = document.getElementById('wrapper-' + index);
+    const card = document.getElementById('card-' + index);
+
+    // Если заблокирована
+    if (wrapper.classList.contains('locked-wrapper')) {
+      shakeLocked(wrapper);
+      return;
+    }
+
+    // Если уже открыта
+    if (card.classList.contains('flipped')) return;
+
+    // Звук
+    playFlipSound();
+
+    // Флип!
+    card.classList.add('flipped');
+    openedCount++;
+
+    // Разблокировать следующую
+    setTimeout(() => {
+      unlockNext(index + 1);
+      updateProgress();
+
+      if (openedCount === totalCards) {
+        setTimeout(() => showFinal(), 800);
+      }
+    }, 400);
+  }
+
+  function unlockNext(index) {
+    if (index >= totalCards) return;
+    const wrapper = document.getElementById('wrapper-' + index);
+    const card = document.getElementById('card-' + index);
+    const lockIcon = wrapper.querySelector('.lock-icon');
+    const label = wrapper.querySelector('.card-label');
+
+    wrapper.classList.remove('locked-wrapper');
+    card.classList.remove('locked');
+
+    // Анимация разблокировки
+    wrapper.style.animation = 'popIn 0.5s ease forwards';
+
+    if (lockIcon) lockIcon.textContent = '';
+    if (label) {
+      const labels = ['Теория', 'Инструкция', 'Промпт', 'Задание', 'Пример'];
+      label.textContent = labels[index] || '';
+    }
+
+    // Показать номер
+    const cardNumber = document.createElement('div');
+    cardNumber.className = 'card-number';
+    cardNumber.textContent = index + 1;
+    const back = wrapper.querySelector('.card-back');
+    if (back && lockIcon) {
+      back.innerHTML = `
+        <div class="card-number">${index + 1}</div>
+        <div class="card-label">${['Теория','Инструкция','Промпт','Задание','Пример'][index]}</div>
+      `;
+    }
+
+    // Обновить подсказку
+    const hints = [
+      '👆 Нажми на первую карту!',
+      '🔥 Карта 2 разблокирована!',
+      '⚡ Карта 3 разблокирована!',
+      '🎯 Карта 4 разблокирована!',
+      '🏆 Последняя карта!'
+    ];
+    document.getElementById('hint').textContent = hints[index] || '';
+  }
+
+  function updateProgress() {
+    const percent = (openedCount / totalCards) * 100;
+    document.getElementById('progress').style.width = percent + '%';
+    document.getElementById('progress-text').textContent = 
+      `Открыто: ${openedCount} из ${totalCards} карт`;
+
+    if (openedCount === totalCards) {
+      document.getElementById('hint').textContent = '🎊 Все карты открыты!';
+    }
+  }
+
+  function shakeLocked(wrapper) {
+    wrapper.style.animation = 'none';
+    wrapper.offsetHeight;
+    wrapper.style.animation = 'shake 0.4s ease';
+    
+    const style = document.createElement('style');
+    style.textContent = `
+      @keyframes shake {
+        0%, 100% { transform: translateX(0); }
+        25% { transform: translateX(-8px); }
+        75% { transform: translateX(8px); }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function playFlipSound() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const oscillator = ctx.createOscillator();
+      const gainNode = ctx.createGain();
+      oscillator.connect(gainNode);
+      gainNode.connect(ctx.destination);
+      oscillator.frequency.setValueAtTime(800, ctx.currentTime);
+      oscillator.frequency.exponentialRampToValueAtTime(400, ctx.currentTime + 0.1);
+      gainNode.gain.setValueAtTime(0.1, ctx.currentTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.1);
+      oscillator.start(ctx.currentTime);
+      oscillator.stop(ctx.currentTime + 0.1);
+    } catch(e) {}
+  }
+
+  function showFinal() {
+    launchConfetti();
+    document.getElementById('final-message').style.display = 'block';
+    document.getElementById('final-message').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function launchConfetti() {
+    const colors = ['#ffd700', '#4a4aff', '#ff4aff', '#4affd4', '#ff4a4a', '#fff'];
+    for (let i = 0; i < 80; i++) {
+      setTimeout(() => {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece';
+        piece.style.left = Math.random() * 100 + 'vw';
+        piece.style.top = '-20px';
+        piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+        piece.style.width = (Math.random() * 10 + 5) + 'px';
+        piece.style.height = (Math.random() * 10 + 5) + 'px';
+        piece.style.animationDuration = (Math.random() * 2 + 1.5) + 's';
+        piece.style.animationDelay = Math.random() * 0.5 + 's';
+        document.body.appendChild(piece);
+        setTimeout(() => piece.remove(), 4000);
+      }, i * 30);
+    }
+  }
+</script>
+</body>
+</html>
